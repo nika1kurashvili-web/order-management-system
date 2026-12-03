@@ -18,9 +18,9 @@ export async function POST(req: NextRequest) {
     if (!profile || profile.active !== true || !canEditOrders(profile.role)) return NextResponse.json({ error: "უფლება არ გაქვთ." }, { status: 403 });
     const { orderId } = await req.json();
     if (!orderId) return NextResponse.json({ error: "შეკვეთის ID არ არის მითითებული." }, { status: 400 });
-    const { data: o } = await c.from("orders").select("status,delivery_method,created_by").eq("id", orderId).single();
+    const { data: o } = await c.from("orders").select("status,delivery_method,created_by,source").eq("id", orderId).single();
     if (!o) return NextResponse.json({ error: "შეკვეთა ვერ მოიძებნა." }, { status: 403 });
-    if (profile.role === "operator" && o.created_by !== user.id) return NextResponse.json({ error: "შეკვეთაზე წვდომა არ გაქვთ." }, { status: 403 });
+    if (profile.role === "operator" && o.created_by !== user.id && (o as any).source !== "nexo.ge") return NextResponse.json({ error: "შეკვეთაზე წვდომა არ გაქვთ." }, { status: 403 });
     if (o.delivery_method !== "private_courier" || o.status !== "shipping") return NextResponse.json({ sent: false, reason: "not_applicable" });
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!key) return NextResponse.json({ sent: false, reason: "no_service_key" });

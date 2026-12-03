@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
 
     const { data: o, error: oe } = await c.from("orders").select("*").eq("id", orderId).single();
     if (oe || !o) return NextResponse.json({ error: "შეკვეთაზე წვდომა არ გაქვს ან შეკვეთა ვერ მოიძებნა." }, { status: 403 });
-    if (profile.role === "operator" && o.created_by !== user.id) {
+    if (profile.role === "operator" && o.created_by !== user.id && (o as any).source !== "nexo.ge") {
       return NextResponse.json({ error: "შეკვეთაზე წვდომა არ გაქვთ." }, { status: 403 });
     }
     if (o.delivery_method !== "easy") {
