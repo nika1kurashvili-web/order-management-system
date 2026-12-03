@@ -164,17 +164,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Orders from the shop (nexo.ge) have no creator: the person who presses send is the sender on OnWay.
+    const senderId = o.created_by || user.id;
     const { data: creator } = await c
       .from("profiles")
       .select("full_name,phone")
-      .eq("id", o.created_by)
+      .eq("id", senderId)
       .single();
 
     if (!creator?.phone) {
       return NextResponse.json(
         {
           error:
-            "შეკვეთის გამფორმებელი ოპერატორის ტელეფონის ნომერი არ არის მითითებული Employees გვერდზე.",
+            (o.created_by ? "შეკვეთის გამფორმებელი ოპერატორის ტელეფონის ნომერი" : "შენი ტელეფონის ნომერი") + " არ არის მითითებული Employees გვერდზე.",
         },
         {
           status: 400,
@@ -186,7 +188,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "შეკვეთის გამფორმებელი ოპერატორის სახელი არ არის მითითებული Employees გვერდზე.",
+            (o.created_by ? "შეკვეთის გამფორმებელი ოპერატორის სახელი" : "შენი სახელი") + " არ არის მითითებული Employees გვერდზე.",
         },
         {
           status: 400,
