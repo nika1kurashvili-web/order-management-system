@@ -32,7 +32,9 @@ export function itemsText(items: { product_name?: string | null; variant_name?: 
 export function buildOnwayText(o: { tracking: string; paymentType: unknown; total: unknown; city: unknown }): string {
   const cod = codAmount(o.paymentType, o.total);
   const tail = cod !== null ? `კურიერთან ${cod} ლარი` : `მიწოდების ვადა ${isTbilisi(o.city) ? 2 : 5}დღე`;
-  return `${VOUCHER}შეკვეთა ${o.tracking} გზაშია, ${tail}`.replace(", მიწოდების", ",მიწოდების");
+  // Georgian SMS = 70 characters per part: no word "შეკვეთა" and no space after the comma, so a 15-character
+  // tracking code (EASYNEXOGE10200) with up to 999.99 ლარი still fits in one part.
+  return `${VOUCHER}${o.tracking} გზაშია,${tail}`;
 }
 
 export function buildCourierText(o: { paymentType: unknown; total: unknown }): string {
