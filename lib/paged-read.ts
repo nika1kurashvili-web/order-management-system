@@ -26,7 +26,7 @@ export async function readAllOrders<T>(c: Client, columns: string, userId?: stri
   const all: T[] = [];
   for (let from = 0; ; from += PAGE) {
     let query = c.from("orders").select(columns).order("created_at", {ascending: false}).order("id").range(from, from + PAGE - 1);
-    if (userId) query = query.eq("created_by", userId);
+    if (userId) query = query.or(`created_by.eq.${userId},source.eq.nexo.ge`);   // operators: own orders + orders from nexo.ge
     if (sinceIso) query = query.gte("created_at", sinceIso);
     const {data, error} = await query;
     if (error) throw error;
