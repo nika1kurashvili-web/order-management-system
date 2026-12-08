@@ -5,7 +5,7 @@ import {parseEasyWebhook} from "@/lib/easy-webhook";
 
 // Receives status pushes from Easy (POST, JSON, header x-event-key = our secret).
 // Two statuses change anything: "ჩაბარებულია" -> delivered (from shipping or return_pending)
-// and "არ ჩაიბარა" -> return_pending (from shipping). Everything else is acknowledged and ignored.
+// and "არ ჩაიბარა" / "ბრუნდება საწყობში" -> return_pending (from shipping or delivered). Everything else is acknowledged and ignored.
 export const dynamic = "force-dynamic";
 
 function sameSecret(given: string, expected: string) {

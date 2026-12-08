@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { parseEasyWebhook } from "@/lib/easy-webhook";
 
 // Catch-up (admin/operator/manager button, the dashboard's background timer, or Vercel cron with CRON_SECRET): asks Easy for the current status of every Easy order that is still
-// "shipping" / "return_pending" here and applies the same two rules as the webhook
+// "shipping" / "return_pending" here (plus "delivered" ones created in the last 10 days) and applies the same two rules as the webhook
 // ("ჩაბარებულია" -> delivered, "არ ჩაიბარა" -> return_pending).
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -21,7 +21,12 @@ async function runSync(): Promise<NextResponse> {
     .eq("delivery_method", "easy").in("status", ["shipping", "return_pending"]).not("tracking_code", "is", null)
     .order("created_at", { ascending: false }).limit(300);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  const list = (rows || []).filter(r => String(r.tracking_code || "").trim() !== "");
+  // Easy can turn "ჩაბარებულია" into "ბრუნდება საწყობში" later, so delivered orders from the last 10 days are re-checked too.
+  const since = new Date(Date.now() - 10 * 864e5).toISOString();
+  const { data: recent } = await server.from("orders").select("order_number,tracking_code,status")
+    .eq("delivery_method", "easy").eq("status", "delivered").gte("created_at", since).not("tracking_code", "is", null)
+    .order("created_at", { ascending: false }).limit(200);
+  const list = [...(rows || []), ...(recent || [])].filter(r => String(r.tracking_code || "").trim() !== "");
 
   const out = { checked: 0, delivered: 0, return_pending: 0, unchanged: 0, not_found: 0, failed: 0 };
   const changed: string[] = [];
@@ -40,6 +45,7 @@ async function runSync(): Promise<NextResponse> {
         if (!hit) { out.not_found++; continue; }
         const info = parseEasyWebhook({ data: { tracking_code: trk, new_status: hit.statusName, new_status_code: hit.status } });
         if (!info.delivered && !info.notDelivered) { out.unchanged++; continue; }
+        if (r.status === "delivered" && info.delivered) { out.unchanged++; continue; }
         const fn = info.delivered ? "nexo_mark_easy_delivered" : "nexo_mark_easy_return_pending";
         const rpc = await server.rpc(fn, { p_tracking: trk });
         if (rpc.error) { out.failed++; continue; }
