@@ -11,7 +11,7 @@ export type EasyWebhookInfo = {
 
 const DELIVERED_NAMES = ["ჩაბარებულია"];
 // "არ ჩაიბარა", "დასაბრუნებელია გამგზავნთან" (7), "ბრუნდება გამგზავნთან" (21), "ბრუნდება საწყობში" (17)
-// and "დაბრუნებულია გამგზავნთან" (9) all mean the parcel is going (or went) back. Only a "shipping" order moves.
+// and "დაბრუნებულია გამგზავნთან" (9) all mean the parcel is going (or went) back. Shipping or delivered orders move (Easy can change "delivered" to returning later).
 const NOT_DELIVERED_NAMES = ["არ ჩაიბარა", "დასაბრუნებელია გამგზავნთან", "ბრუნდება გამგზავნთან", "ბრუნდება საწყობში", "დაბრუნებულია გამგზავნთან"];
 // Status codes are used only when the payload carries no status name (the docs example
 // shows 5 for "ჩაბარებულია" while the real list has 6, so a name always wins).
