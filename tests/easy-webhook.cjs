@@ -18,9 +18,14 @@ r = parseEasyWebhook(ev('', 6)); assert.equal(r.delivered, true);
 r = parseEasyWebhook(ev('', 8)); assert.equal(r.notDelivered, true);
 r = parseEasyWebhook(ev('', 5)); assert.equal(r.delivered, false); assert.equal(r.notDelivered, false);
 // other statuses are ignored
-for (const n of ['ასაღები', 'საწყობშია', 'დასაბრუნებელია გამგზავნთან', 'დაბრუნებულია გამგზავნთან', 'ანაზღაურებულია']) {
+for (const n of ['ასაღები', 'საწყობშია', 'საწყობში არ მოვიდა', 'გაუქმებულია', 'ანაზღაურებულია']) {
   r = parseEasyWebhook(ev(n, 1)); assert.equal(r.delivered, false); assert.equal(r.notDelivered, false);
 }
 // broken payloads
 for (const b of [null, undefined, 'x', {}, {data: null}, {data: {}}]) { r = parseEasyWebhook(b); assert.equal(r.tracking, null); assert.equal(r.delivered, false); assert.equal(r.notDelivered, false); }
+// "ბრუნდება საწყობში" (17) and "დაბრუნებულია გამგზავნთან" (9) -> return_pending (EASYNEXOGE124, 2026-12-08)
+r = parseEasyWebhook(ev('ბრუნდება საწყობში', 17)); assert.equal(r.notDelivered, true); assert.equal(r.delivered, false);
+r = parseEasyWebhook(ev('დაბრუნებულია გამგზავნთან', 9)); assert.equal(r.notDelivered, true);
+r = parseEasyWebhook(ev('', 17)); assert.equal(r.notDelivered, true);
+r = parseEasyWebhook(ev('საწყობშია', 3)); assert.equal(r.notDelivered, false);
 console.log('easy-webhook ok');
