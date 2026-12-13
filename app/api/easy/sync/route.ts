@@ -3,8 +3,10 @@ import { createClient } from "@supabase/supabase-js";
 import { parseEasyWebhook } from "@/lib/easy-webhook";
 
 // Catch-up (admin/operator/manager button, the dashboard's background timer, or Vercel cron with CRON_SECRET): asks Easy for the current status of every Easy order that is still
-// "shipping" / "return_pending" here (plus "delivered" ones created in the last 10 days) and applies the same two rules as the webhook
+// "shipping" here (plus "delivered" ones created in the last 10 days) and applies the same two rules as the webhook
 // ("ჩაბარებულია" -> delivered, "არ ჩაიბარა" -> return_pending).
+// "return_pending" (უნდა დაბრუნდეს) orders are never checked again (Nick, 2026-12-13): after that only the POS
+// "არ ჩაბარდა" scan may change them (-> returned); anything else is done by hand.
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -18,7 +20,7 @@ async function runSync(): Promise<NextResponse> {
   if (!apiKey) return NextResponse.json({ error: "Vercel-ში EASY_API_KEY არ არის დამატებული." }, { status: 500 });
   const server = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: rows, error } = await server.from("orders").select("order_number,tracking_code,status")
-    .eq("delivery_method", "easy").in("status", ["shipping", "return_pending"]).not("tracking_code", "is", null)
+    .eq("delivery_method", "easy").eq("status", "shipping").not("tracking_code", "is", null)
     .order("created_at", { ascending: false }).limit(300);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   // Easy can turn "ჩაბარებულია" into "ბრუნდება საწყობში" later, so delivered orders from the last 10 days are re-checked too.

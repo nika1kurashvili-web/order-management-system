@@ -4,8 +4,10 @@ import {timingSafeEqual} from "crypto";
 import {parseEasyWebhook} from "@/lib/easy-webhook";
 
 // Receives status pushes from Easy (POST, JSON, header x-event-key = our secret).
-// Two statuses change anything: "ჩაბარებულია" -> delivered (from shipping or return_pending)
+// Two statuses change anything: "ჩაბარებულია" -> delivered (from shipping only)
 // and "არ ჩაიბარა" / "ბრუნდება საწყობში" -> return_pending (from shipping or delivered). Everything else is acknowledged and ignored.
+// A "return_pending" (უნდა დაბრუნდეს) order is never changed by Easy (Nick, 2026-12-13): only the POS return scan
+// (-> returned) or the team by hand. The DB function enforces this too (migration 202612130001).
 export const dynamic = "force-dynamic";
 
 function sameSecret(given: string, expected: string) {
@@ -70,6 +72,12 @@ export async function POST(req: NextRequest) {
   let data: unknown = "not_found";
   let used = info.tracking;
   for (const trk of candidates) {
+    const {data: current} = await server.from("orders").select("status").eq("delivery_method", "easy").eq("tracking_code", trk).limit(2);
+    if (current?.length === 1 && current[0].status === "return_pending") {
+      data = info.delivered ? "skipped_return_pending" : "already_return_pending";
+      used = trk;
+      break;
+    }
     const res = await server.rpc(fn, {p_tracking: trk});
     if (res.error) {
       console.error("[easy-webhook] rpc failed", res.error.message);
@@ -83,7 +91,7 @@ export async function POST(req: NextRequest) {
   console.log("[easy-webhook] result", JSON.stringify({tracking: used, result: data}));
 
   let orderNumber: string | null = null;
-  if (data === "updated" || data === "already_delivered" || data === "return_updated" || data === "already_return_pending") {
+  if (data === "updated" || data === "already_delivered" || data === "return_updated" || data === "already_return_pending" || data === "skipped_return_pending") {
     const {data: orders} = await server.from("orders").select("order_number").eq("tracking_code", used).limit(1);
     orderNumber = orders?.[0]?.order_number != null ? String(orders[0].order_number) : null;
   }
