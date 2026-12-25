@@ -82,6 +82,7 @@ export default function Dashboard(){
     if(!token){alert("სესია დასრულებულია. თავიდან შედი სისტემაში.");return}
     const res=await fetch(easy?"/api/easy/send":"/api/onway/send",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({orderId:o.id})});
     const data=await res.json().catch(()=>({}));if(data.tracking)setOrders(current=>current.map(order=>order.id===o.id?{...order,tracking_code:data.tracking}:order));
+    if(data.needDistrict){alert(data.error);window.location.href="/orders/"+o.id;return}
     if(!res.ok){const details=typeof data.details==="string"?data.details:JSON.stringify(data.details||"");throw new Error((data.error||courier+"-ში გაგზავნა ვერ მოხერხდა.")+(details?` — ${details}`:""))}
     alert(`შეკვეთა #${o.order_number} წარმატებით გაიგზავნა ${courier}-ში.`+(data.warning?` ${data.warning}`:""));
     await load();
