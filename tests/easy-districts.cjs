@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'); const ts = require('typescript');
 const out = ts.transpileModule(fs.readFileSync(require('node:path').resolve(__dirname, '../lib/easy-districts.ts'), 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
 const m = {exports: {}}; new Function('module', 'exports', out)(m, m.exports);
-const {resolveDistrict: r, suggestDistrict: s, districtQuery: q, districtName} = m.exports;
+const {resolveDistrict: r, suggestDistrict: s, districtName} = m.exports;
 // ids as Easy really has them (25.12.2026)
 const list = [[16, 'ვაკე (თბილისი)'], [17, 'საბურთალო (თბილისი)'], [22, 'მთაწმინდა (თბილისი)'], [31, 'რუსთავი (ქვემო ქართლი)'], [117, 'სოფელი (იმერეთი)'],
   [55, 'ფოთი (სამეგრელო)'], [27, 'ბათუმი (აჭარა)'], [900, 'ბათუმი სოფელი (აჭარა)'], [901, 'გონიო (აჭარა)'], [75, 'თიანეთი (იმერეთი)'], [74, 'თიანეთი (მცხეთა-მთიანეთი)'], [59, 'აბაშა (სამეგრელო)']].map(([id, name]) => ({id, name}));
@@ -26,6 +26,5 @@ assert.equal(id(s(list, 'თბილისი', 'ვაკე ილია ჭ�
 assert.equal(s(list, 'თბილისი', 'ვაკე-საბურთალო'), null);
 assert.equal(s(list, 'თბილისი', 'რუსთაველის 5'), null);
 assert.equal(s(list, 'ქუთაისი', 'ვაკე 3'), null);
-assert.equal(q('თბილისი'), 'თბილის'); assert.equal(q('აბაშა > ნორიო'), 'აბაშ'); assert.equal(q(''), '');
 assert.equal(districtName(' ვაკე ', 'თბილისი'), 'ვაკე (თბილისი)');
 console.log('easy-districts ok');

@@ -87,8 +87,13 @@ export async function POST(req: NextRequest) {
       .map((d: any) => ({ id: Number(d.id), name: districtName(d.name, z?.name), zoneId: Number(z?.id) })));
     const district = districtId ? districts.find(d => d.id === Number(districtId)) : resolveDistrict(districts, o.customer_city_id, o.customer_city);
     if (!district) {
-      return NextResponse.json({ error: "Easy-სთვის რაიონი არ არის არჩეული. გახსენი შეკვეთა, აირჩიე „Easy-ს რაიონი“ და გაგზავნე.", needDistrict: true }, { status: 400 });
+      return NextResponse.json({ error: "Easy-სთვის რაიონი არ არის არჩეული. გახსენი შეკვეთა, ველში „ქალაქი / რეგიონი“ აირჩიე რაიონი და გაგზავნე.", needDistrict: true }, { status: 400 });
     }
+    // Keep the district on the order the way Easy names it. Operators may not edit a site order's city in the database; the parcel still gets the right district.
+    const saveDistrict = async () => {
+      if (o.customer_city === district.name && Number(o.customer_city_id) === district.id) return;
+      await c.from("orders").update({ customer_city: district.name, customer_city_id: district.id }).eq("id", orderId).then(() => {}, () => {});
+    };
     // The delivery fee on the order is OUR price to the customer (see lib/easy-fee.ts); never overwrite it
     // with Easy's tariff.
     const shippingFee = null as number | null;
@@ -151,6 +156,7 @@ export async function POST(req: NextRequest) {
       }, { status: 502 });
     }
     receivedTracking = tracking;
+    await saveDistrict();
 
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     const server = serviceKey ? createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
