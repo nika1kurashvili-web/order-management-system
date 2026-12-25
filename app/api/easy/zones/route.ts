@@ -1,5 +1,6 @@
 import {NextResponse} from "next/server";
 import {easyCustomerFee} from "@/lib/easy-fee";
+import {districtName} from "@/lib/easy-districts";
 
 // Easy delivery zones/districts, flattened to one searchable list.
 // id = district id (unique). Name = "რაიონი (ზონა)". price = district price, else zone price.
@@ -26,7 +27,7 @@ export async function GET() {
         if (!Number.isFinite(id) || !dn) continue;
         const dp = Number(d?.delivery_price);
         const price = Number.isFinite(dp) ? dp : Number.isFinite(zonePrice) ? zonePrice : null;
-        regions.push({id, name: `${dn} (${zoneName})`, price, fee: easyCustomerFee(price)});
+        regions.push({id, name: districtName(dn, zoneName), price, fee: easyCustomerFee(price)});
       }
     }
     regions.sort((a, b) => a.name.localeCompare(b.name, "ka"));

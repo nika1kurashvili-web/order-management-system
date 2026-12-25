@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { canEditOrders } from "@/lib/order-options";
 import { sendOrderSms } from "@/lib/sms";
+import { districtName, resolveDistrict } from "@/lib/easy-districts";
 
 // Sends one order to Easy (easy.online.ge). Mirrors the OnWay send route:
 // auth by the caller's JWT, one-time send (no tracking yet), the result is saved by a
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Easy-ში გაგზავნის უფლება არ გაქვთ." }, { status: 403 });
     }
 
-    const { orderId, resend } = await req.json();
+    const { orderId, resend, districtId } = await req.json();
     if (!orderId) return NextResponse.json({ error: "შეკვეთის ID არ არის მითითებული." }, { status: 400 });
 
     const { data: o, error: oe } = await c.from("orders").select("*").eq("id", orderId).single();
@@ -62,8 +63,8 @@ export async function POST(req: NextRequest) {
     if (o.tracking_code && !resending) {
       return NextResponse.json({ error: "ამ შეკვეთას უკვე აქვს Tracking კოდი და ხელახლა არ გაიგზავნა." }, { status: 409 });
     }
-    if (!o.customer_city_id || !o.customer_city || !o.customer_name || !o.customer_phone || !o.customer_address) {
-      return NextResponse.json({ error: "მომხმარებლის რაიონი, სახელი, ტელეფონი და მისამართი სავალდებულოა." }, { status: 400 });
+    if (!o.customer_name || !o.customer_phone || !o.customer_address) {
+      return NextResponse.json({ error: "მომხმარებლის სახელი, ტელეფონი და მისამართი სავალდებულოა." }, { status: 400 });
     }
     const contact = contactOf(o.customer_phone);
     if (!contact) {
@@ -77,17 +78,16 @@ export async function POST(req: NextRequest) {
     const apiKey = process.env.EASY_API_KEY;
     if (!apiKey) return NextResponse.json({ error: "Vercel-ში EASY_API_KEY არ არის დამატებული." }, { status: 500 });
 
-    // Find the zone of the chosen district (and its delivery price) from Easy's own list.
+    // Find the district in Easy's own list: the one picked when sending, else the one the order's city certainly means.
     const zr = await fetch(`${EASY}/logistic/zones`, { headers: { "x-api-key": apiKey }, cache: "no-store" });
     if (!zr.ok) return NextResponse.json({ error: `Easy-ს ზონების სია ვერ ჩაიტვირთა (HTTP ${zr.status}).` }, { status: 502 });
     const zones: any[] = await zr.json().catch(() => []);
-    let zone: any = null, district: any = null;
-    for (const z of Array.isArray(zones) ? zones : []) {
-      const d = (Array.isArray(z?.districts) ? z.districts : []).find((x: any) => Number(x?.id) === Number(o.customer_city_id));
-      if (d) { zone = z; district = d; break; }
-    }
-    if (!zone || !district) {
-      return NextResponse.json({ error: "არჩეული რაიონი Easy-ს სიაში ვერ მოიძებნა. თავიდან აირჩიე რაიონი Easy-ს სიიდან." }, { status: 400 });
+    const districts = (Array.isArray(zones) ? zones : []).flatMap((z: any) => (Array.isArray(z?.districts) ? z.districts : [])
+      .filter((d: any) => d?.active !== false && Number(d?.id) > 0)
+      .map((d: any) => ({ id: Number(d.id), name: districtName(d.name, z?.name), zoneId: Number(z?.id) })));
+    const district = districtId ? districts.find(d => d.id === Number(districtId)) : resolveDistrict(districts, o.customer_city_id, o.customer_city);
+    if (!district) {
+      return NextResponse.json({ error: "Easy-სთვის რაიონი არ არის არჩეული. გახსენი შეკვეთა, აირჩიე „Easy-ს რაიონი“ და გაგზავნე.", needDistrict: true }, { status: 400 });
     }
     // The delivery fee on the order is OUR price to the customer (see lib/easy-fee.ts); never overwrite it
     // with Easy's tariff.
@@ -113,8 +113,8 @@ export async function POST(req: NextRequest) {
 
     const orderBody: Record<string, unknown> = {
       name: String(o.customer_name).trim(),
-      deliveryZone: Number(zone.id),
-      district: Number(district.id),
+      deliveryZone: district.zoneId,
+      district: district.id,
       address: String(o.customer_address).trim(),
       contact,
       codAmount: o.payment_type === "cod" ? Number(o.total || 0) : 0,
