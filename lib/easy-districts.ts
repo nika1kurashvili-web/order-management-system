@@ -32,10 +32,3 @@ export function suggestDistrict<T extends EasyDistrict>(list: T[], city: unknown
   const hits = list.filter(d => /\(თბილისი\)$/.test(norm(d.name)) && words.includes(baseName(d.name)));
   return hits.length === 1 ? hits[0] : null;
 }
-
-// Search text that shows the likely districts first: the town without its last letter, so that
-// "აბაშა" also finds "აბაშის სოფელი".
-export function districtQuery(city: unknown): string {
-  const town = norm(String(city ?? "").split(">")[0]).replace(/\s*\([^()]*\)$/, "");
-  return town.length > 3 ? town.slice(0, -1) : town;
-}
