@@ -1,6 +1,9 @@
 // SMS Office (https://smsoffice.ge) integration. Server-side only.
 export type SmsKind = "onway" | "courier";
 
+// Orders that came from extra.ge through the shop's bot carry site_number "EXTRA-…".
+export const isExtraOrder = (siteNumber: unknown): boolean => String(siteNumber ?? "").startsWith("EXTRA-");
+
 const VOUCHER = "10% ვაუჩერი გაგიაქტიურდათ.";
 
 // Cash-on-delivery amount, e.g. "35" (null when the order is already paid).
@@ -66,9 +69,11 @@ export async function sendSms(phone: string, content: string, _reference?: strin
 // Best-effort: never throws. `server` must be a service-role Supabase client.
 export async function sendOrderSms(server: any, orderId: string, kind: SmsKind, trackingOverride?: string | null, force = false) {
   try {
-    const { data: o } = await server.from("orders").select("customer_name,customer_phone,customer_city,tracking_code,delivery_method,payment_type,total").eq("id", orderId).single();
+    const { data: o } = await server.from("orders").select("customer_name,customer_phone,customer_city,tracking_code,delivery_method,payment_type,total,site_number").eq("id", orderId).single();
     if (!o) return { sent: false, reason: "order_not_found" };
     if (o.delivery_method === "warehouse_pickup") return { sent: false, reason: "warehouse_pickup" };
+    // The buyer belongs to extra.ge: no voucher SMS from us.
+    if (isExtraOrder(o.site_number)) return { sent: false, reason: "extra_order" };
     const real = normalizePhone(o.customer_phone);
     const test = process.env.SMSOFFICE_TEST_PHONE ? normalizePhone(process.env.SMSOFFICE_TEST_PHONE) : null;
     if (!real && !test) return { sent: false, reason: "bad_phone" };
@@ -108,7 +113,7 @@ export async function notifyCourierShipping(supabase: any, orderId: string) {
     if (!token) { alert("SMS: სესია ვერ მოიძებნა."); return; }
     const r = await fetch("/api/sms/shipping", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ orderId }) });
     const j = await r.json().catch(() => ({}));
-    if (j?.sent === true || j?.reason === "already_sent") return;
+    if (j?.sent === true || j?.reason === "already_sent" || j?.reason === "extra_order") return;
     alert("SMS არ გაიგზავნა: " + (j?.error || j?.reason || r.status));
   } catch (e: any) { alert("SMS შეცდომა: " + String(e?.message || e)); }
 }
