@@ -1,5 +1,5 @@
 import {NextRequest, NextResponse} from "next/server";
-import {timingSafeEqual} from "crypto";
+import {siteKeyOk} from "@/lib/site-key";
 
 /* Bridge for the shop site (nexo.ge): it calls this route with its own key (SITE_ONWAY_SECRET),
    and the route forwards to the OnWay proxy with this project's NEXO_PROXY_SECRET.
@@ -7,17 +7,10 @@ import {timingSafeEqual} from "crypto";
 
 const OPS = new Set(["price", "send"]);
 
-function keyOk(req: NextRequest): boolean {
-  const want = process.env.SITE_ONWAY_SECRET || "";
-  const got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  if (want.length < 24 || got.length !== want.length) return false;
-  return timingSafeEqual(Buffer.from(got), Buffer.from(want));
-}
-
 export async function POST(req: NextRequest, ctx: {params: Promise<{op: string}>}) {
   const {op} = await ctx.params;
   if (!OPS.has(op)) return NextResponse.json({error: "not found"}, {status: 404});
-  if (!keyOk(req)) return NextResponse.json({error: "unauthorized"}, {status: 401});
+  if (!siteKeyOk(req.headers.get("authorization"))) return NextResponse.json({error: "unauthorized"}, {status: 401});
   const proxySecret = process.env.NEXO_PROXY_SECRET;
   if (!proxySecret) return NextResponse.json({error: "NEXO_PROXY_SECRET არ არის დამატებული."}, {status: 503});
 
